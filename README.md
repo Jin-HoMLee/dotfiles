@@ -48,7 +48,7 @@ cd dotfiles
 
 Before you run it: review "Make it yours" below.
 Change the host label if needed, and read the Homebrew cleanup warning.
-`bootstrap.sh` applies the config to your machine, so complete the [Homebrew removal preview](#validate-without-applying) first.
+`bootstrap.sh` applies the config to your machine. For the later 26.11 migration on the target Mac, complete the [Homebrew removal preview](#validate-without-applying) before switching.
 
 ```sh
 ./bootstrap.sh
@@ -76,7 +76,7 @@ nix build --no-link --no-write-lock-file .#darwinConfigurations.mac.system
 
 If you renamed the host label in "Make it yours", substitute your label for `mac` in these commands. A dry run only shows the build plan, not a completed build.
 
-Before any separately approved switch, on the target Mac set `candidate_commit` to the exact built commit. From its clean checkout, export its Brewfile and use the configured Homebrew prefix:
+Before a separately approved 26.11 migration switch, on the target Mac set `candidate_commit` to the exact built commit. From its clean checkout, export its Brewfile and use the configured Homebrew prefix:
 
 ```sh
 test "$(git rev-parse HEAD)" = "$candidate_commit" &&
@@ -87,11 +87,11 @@ prefix="$(nix eval --raw --no-update-lock-file .#darwinConfigurations.mac.config
 HOMEBREW_NO_AUTO_UPDATE=1 "$prefix/bin/brew" bundle cleanup --file="$candidate_brewfile" </dev/null
 ```
 
-Review the removal list before switching. Stop if any command fails, or the preview is unavailable or cannot be reviewed. Do not add `--force`: the preview must not remove anything.
+Check that the export and prefix lookup succeed before the preview. Homebrew can print a removal list and exit 1 when noninteractive confirmation is unavailable; review that list before switching. Stop on an actual error or if the preview is unavailable or cannot be reviewed. Do not add `--force`: the preview must not remove anything.
 
 ## Daily use
 
-Edit the config files, build the candidate, and complete the [Homebrew removal preview](#validate-without-applying) before applying it:
+Edit the config files in place, then apply. For the later 26.11 migration on the target Mac, first build the candidate and complete the [Homebrew removal preview](#validate-without-applying):
 
 ```sh
 ./rebuild.sh
