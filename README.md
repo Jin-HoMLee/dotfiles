@@ -34,9 +34,8 @@ Running the switch builds:
 
 ## Prerequisites
 
-- Apple Silicon Mac, by default.
-- Intel Mac: change one line.
-  In `configuration.nix`, set `nixpkgs.hostPlatform = "x86_64-darwin";` (the comment right there tells you the same thing).
+- Apple Silicon Mac. This configuration targets `aarch64-darwin`.
+- Intel Macs are not supported by nix-darwin after 26.05; changing the platform alone is not sufficient. The pinned OpenCode binary also targets Apple Silicon.
 
 ## Fresh-machine setup
 
@@ -48,7 +47,7 @@ cd dotfiles
 ```
 
 Before you run it: review "Make it yours" below.
-Change the host label or CPU architecture if needed, and read the Homebrew cleanup warning.
+Change the host label if needed, and read the Homebrew cleanup warning.
 `bootstrap.sh` applies the config to your machine, so do this first.
 
 ```sh
@@ -62,7 +61,7 @@ Change the host label or CPU architecture if needed, and read the Homebrew clean
    This has to happen before the first build, because `home.nix` points at config files through `~/.dotfiles`.
 3. Checks the `user` configured in `flake.nix` against your actual macOS username, and offers to fix it for you if they differ.
 4. Runs the first `darwin-rebuild switch`.
-   It fetches the `darwin-rebuild` tool from the nix-darwin 26.05 release branch, then applies this repo's locked flake config.
+   It reads the root nix-darwin GitHub revision from `flake.lock` with Nix before invoking `sudo`, then uses that exact revision. A missing or invalid lock entry stops the script without a branch fallback.
 
 After that, `darwin-rebuild` exists and you're on the normal workflow below.
 
@@ -71,11 +70,20 @@ After that, `darwin-rebuild` exists and you're on the normal workflow below.
 Once Nix is installed (`bootstrap.sh` step 1 handles that), you can check that the config builds without touching your system - handy when you have edited something:
 
 ```sh
-nix flake check --no-build
-nix build .#darwinConfigurations.mac.system --dry-run
+nix eval --raw .#darwinConfigurations.mac.system
+nix build --no-link --no-write-lock-file .#darwinConfigurations.mac.system
 ```
 
-If you renamed the host label in "Make it yours", substitute your label for `mac` in these commands.
+If you renamed the host label in "Make it yours", substitute your label for `mac` in these commands. A dry run only shows the build plan, not a completed build.
+
+Before any separately approved switch, export the Brewfile from the exact candidate commit on the target Mac:
+
+```sh
+nix eval --raw --no-write-lock-file .#darwinConfigurations.mac.config.homebrew.brewfile > candidate-Brewfile
+HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup --file="$PWD/candidate-Brewfile" </dev/null
+```
+
+Review the removal list before switching. Stop if the preview is unavailable or cannot be reviewed. Do not add `--force`: the preview must not remove anything.
 
 ## Daily use
 
@@ -129,7 +137,7 @@ If you clone it, review these before you run `bootstrap.sh`:
   Everything else (`configuration.nix`, `home.nix`, home directory paths) is threaded from that one variable.
 - **Host label** `"mac"`, in three places: `flake.nix` (the `darwinConfigurations."mac"` name), `rebuild.sh:5` (the `#mac` at the end of the flake reference), and `bootstrap.sh`'s first-switch command (also `#mac`).
   All three have to match.
-- **CPU architecture**, `hostPlatform` in `configuration.nix` (see Prerequisites above).
+- **CPU architecture**: this configuration supports Apple Silicon; see Prerequisites above.
 
 **Git identity:** this config deliberately does not set your git name or email.
 Git will stop your first commit and tell you to set them (`git config --global user.name "Your Name"` and `git config --global user.email you@example.com`).
