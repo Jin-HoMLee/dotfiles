@@ -2,9 +2,9 @@
 
 let
   dotfiles = "${config.home.homeDirectory}/.dotfiles";
-  # 26.05 has no grok-build at all; the flake's unstable input carries it.
-  # The separate instance needs configuration.nix's nixpkgs policy because the
-  # package is unfree (`unfreeRedistributable`).
+  # Retain the locked Grok and Pi Node selections until compatibility is checked.
+  # The separate instance needs configuration.nix's nixpkgs policy because Grok
+  # is unfree (`unfreeRedistributable`).
   unstable = import nixpkgs-unstable {
     system = pkgs.stdenv.hostPlatform.system;
     inherit (pkgs) config;
@@ -45,10 +45,8 @@ let
     };
   };
 
-  # Run the pinned Pi under the corrected Node: Node 24.16.0 from the primary
-  # input has a Darwin worker-thread fd-tracking regression, so keep the normal
-  # nodejs package for other consumers and run only Pi with the corrected
-  # unstable Node, exec'ing the pinned store-path bundle directly.
+  # Keep Pi on the locked unstable Node until its worker I/O is checked against
+  # the primary input's corrected Node; other consumers use the primary nodejs.
   piLauncher = pkgs.writeShellScriptBin "pi" (
     builtins.replaceStrings
       [ "@UNSTABLE_NODE_BIN@" "@PI_CLI@" ]

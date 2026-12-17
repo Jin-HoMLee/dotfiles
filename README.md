@@ -48,7 +48,7 @@ cd dotfiles
 
 Before you run it: review "Make it yours" below.
 Change the host label if needed, and read the Homebrew cleanup warning.
-`bootstrap.sh` applies the config to your machine, so do this first.
+`bootstrap.sh` applies the config to your machine, so complete the [Homebrew removal preview](#validate-without-applying) first.
 
 ```sh
 ./bootstrap.sh
@@ -76,18 +76,22 @@ nix build --no-link --no-write-lock-file .#darwinConfigurations.mac.system
 
 If you renamed the host label in "Make it yours", substitute your label for `mac` in these commands. A dry run only shows the build plan, not a completed build.
 
-Before any separately approved switch, export the Brewfile from the exact candidate commit on the target Mac:
+Before any separately approved switch, on the target Mac set `candidate_commit` to the exact built commit. From its clean checkout, export its Brewfile and use the configured Homebrew prefix:
 
 ```sh
-nix eval --raw --no-write-lock-file .#darwinConfigurations.mac.config.homebrew.brewfile > candidate-Brewfile
-HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup --file="$PWD/candidate-Brewfile" </dev/null
+test "$(git rev-parse HEAD)" = "$candidate_commit" &&
+test -z "$(git status --porcelain)" &&
+candidate_brewfile="$(mktemp -t dotfiles-brewfile)" &&
+nix eval --raw --no-update-lock-file .#darwinConfigurations.mac.config.homebrew.brewfile > "$candidate_brewfile" &&
+prefix="$(nix eval --raw --no-update-lock-file .#darwinConfigurations.mac.config.homebrew.prefix)" &&
+HOMEBREW_NO_AUTO_UPDATE=1 "$prefix/bin/brew" bundle cleanup --file="$candidate_brewfile" </dev/null
 ```
 
-Review the removal list before switching. Stop if the preview is unavailable or cannot be reviewed. Do not add `--force`: the preview must not remove anything.
+Review the removal list before switching. Stop if any command fails, or the preview is unavailable or cannot be reviewed. Do not add `--force`: the preview must not remove anything.
 
 ## Daily use
 
-Edit the config files in place, then apply:
+Edit the config files, build the candidate, and complete the [Homebrew removal preview](#validate-without-applying) before applying it:
 
 ```sh
 ./rebuild.sh
@@ -173,7 +177,7 @@ If you don't use it, just remove it from `brews` in your copy.
 
 - `flake.nix` - the entry point.
   Wires up nixpkgs, nix-darwin, home-manager, and nix-homebrew, and declares the `mac` machine.
-  It also tracks `nixpkgs-unstable` as a second, narrowly used input: `home.nix` takes `grok-build` from it because 26.05 does not carry it.
+  It also tracks `nixpkgs-unstable` as a narrowly used input: `home.nix` retains its locked Grok package and Pi Node runtime during the 26.11 migration, rather than changing them without compatibility checks.
   That package is unfree, so the unstable instance is imported with the same nixpkgs policy as the rest of the config.
 - `configuration.nix` - system-level config: macOS defaults, Homebrew.
 - `home.nix` - user-level config: shell, packages, prompt, and the symlinks described below.
@@ -201,9 +205,8 @@ building through `buildNpmPackage` preserves them instead of copying OpenCode's
 
 A `pi` launcher (`home/pi-launcher.sh`) execs that pinned store-path bundle
 directly under the corrected Node 24 supplied by the locked `nixpkgs-unstable`
-input (currently Node 24.20.0). The primary input's Node 24.16.0 combines the
-worker-thread regression with its Darwin libc++/dynamic-libuv build, producing
-unmanaged-file-descriptor warnings during synchronous worker I/O. The launcher
+input (currently Node 24.20.0). The primary 26.11 input also has a corrected
+Node 24; moving Pi to it requires separate worker I/O compatibility checks. The launcher
 deliberately has no fallback that searches `PATH` for a floating `pi` install:
 the pin is the only source. Home Manager prepends its per-user profile in
 session variables and reasserts that ordering in zsh after macOS's `/etc/zshrc`

@@ -46,11 +46,12 @@ fi
 echo "==> Step 4: first darwin-rebuild switch (locked nix-darwin revision)"
 # sudo resets PATH, so retain the absolute executable path before invoking it.
 NIX_BIN="$(command -v nix)"
+"$NIX_BIN" flake metadata --extra-experimental-features 'nix-command flakes' --no-update-lock-file "$DIR" >/dev/null
 DARWIN_HELPER="$(HELPER_FILE="$DIR/locked-darwin.nix" LOCK_FILE="$DIR/flake.lock" "$NIX_BIN" eval --extra-experimental-features 'nix-command flakes' --impure --raw --expr 'import (builtins.toPath (builtins.getEnv "HELPER_FILE")) { lockFile = builtins.getEnv "LOCK_FILE"; }')"
 # "mac" is the flake host label - if you renamed it, change it in flake.nix
 # and rebuild.sh too.
 sudo "$NIX_BIN" run "$DARWIN_HELPER" -- \
-  switch --flake ~/.dotfiles#mac
+  switch --no-update-lock-file --flake ~/.dotfiles#mac
 # If this still fails with "nix: command not found", open a new terminal
 # (Determinate adds nix to new shells' PATH) and re-run ./bootstrap.sh.
 
