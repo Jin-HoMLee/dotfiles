@@ -43,20 +43,15 @@ else
   echo "    flake.nix already matches \"$REAL_USER\", nothing to do."
 fi
 
-echo "==> Step 4: first darwin-rebuild switch (pinned to nix-darwin-26.05)"
-# darwin-rebuild doesn't exist yet on a fresh machine, so run it straight
-# from the flake this once. After this, rebuild.sh works normally.
-# This fetches the darwin-rebuild tool from the nix-darwin-26.05 release branch,
-# not the exact flake.lock revision. The system config it applies is still pinned
-# by this repo's flake.lock.
-# sudo resets PATH to a secure default that excludes /nix/.../bin, so a
-# freshly installed `nix` would not be found under sudo even though it's
-# on PATH here. Resolve the absolute path first and invoke that instead.
+echo "==> Step 4: first darwin-rebuild switch (locked nix-darwin revision)"
+# sudo resets PATH, so retain the absolute executable path before invoking it.
 NIX_BIN="$(command -v nix)"
+"$NIX_BIN" flake metadata --extra-experimental-features 'nix-command flakes' --no-update-lock-file "$DIR" >/dev/null
+DARWIN_HELPER="$(HELPER_FILE="$DIR/locked-darwin.nix" LOCK_FILE="$DIR/flake.lock" "$NIX_BIN" eval --extra-experimental-features 'nix-command flakes' --impure --raw --expr 'import (builtins.toPath (builtins.getEnv "HELPER_FILE")) { lockFile = builtins.getEnv "LOCK_FILE"; }')"
 # "mac" is the flake host label - if you renamed it, change it in flake.nix
 # and rebuild.sh too.
-sudo "$NIX_BIN" run github:nix-darwin/nix-darwin/nix-darwin-26.05#darwin-rebuild -- \
-  switch --flake ~/.dotfiles#mac
+sudo "$NIX_BIN" run "$DARWIN_HELPER" -- \
+  switch --no-update-lock-file --flake ~/.dotfiles#mac
 # If this still fails with "nix: command not found", open a new terminal
 # (Determinate adds nix to new shells' PATH) and re-run ./bootstrap.sh.
 

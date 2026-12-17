@@ -34,9 +34,8 @@ Running the switch builds:
 
 ## Prerequisites
 
-- Apple Silicon Mac, by default.
-- Intel Mac: change one line.
-  In `configuration.nix`, set `nixpkgs.hostPlatform = "x86_64-darwin";` (the comment right there tells you the same thing).
+- Apple Silicon Mac running macOS Sonoma 14 or later. This configuration targets `aarch64-darwin`.
+- Intel Macs are not supported by nix-darwin after 26.05; changing the platform alone is not sufficient. The pinned OpenCode binary also targets Apple Silicon.
 
 ## Fresh-machine setup
 
@@ -48,8 +47,8 @@ cd dotfiles
 ```
 
 Before you run it: review "Make it yours" below.
-Change the host label or CPU architecture if needed, and read the Homebrew cleanup warning.
-`bootstrap.sh` applies the config to your machine, so do this first.
+Change the host label if needed, and read the Homebrew cleanup warning.
+`bootstrap.sh` applies the config to your machine. For the later 26.11 migration on the target Mac, complete the [Homebrew removal preview](#validate-without-applying) before switching.
 
 ```sh
 ./bootstrap.sh
@@ -62,7 +61,7 @@ Change the host label or CPU architecture if needed, and read the Homebrew clean
    This has to happen before the first build, because `home.nix` points at config files through `~/.dotfiles`.
 3. Checks the `user` configured in `flake.nix` against your actual macOS username, and offers to fix it for you if they differ.
 4. Runs the first `darwin-rebuild switch`.
-   It fetches the `darwin-rebuild` tool from the nix-darwin 26.05 release branch, then applies this repo's locked flake config.
+   It reads the root nix-darwin GitHub revision from `flake.lock` with Nix before invoking `sudo`, then uses that exact revision. A missing or invalid lock entry stops the script without a branch fallback.
 
 After that, `darwin-rebuild` exists and you're on the normal workflow below.
 
@@ -71,15 +70,28 @@ After that, `darwin-rebuild` exists and you're on the normal workflow below.
 Once Nix is installed (`bootstrap.sh` step 1 handles that), you can check that the config builds without touching your system - handy when you have edited something:
 
 ```sh
-nix flake check --no-build
-nix build .#darwinConfigurations.mac.system --dry-run
+nix eval --raw .#darwinConfigurations.mac.system
+nix build --no-link --no-write-lock-file .#darwinConfigurations.mac.system
 ```
 
-If you renamed the host label in "Make it yours", substitute your label for `mac` in these commands.
+If you renamed the host label in "Make it yours", substitute your label for `mac` in these commands. A dry run only shows the build plan, not a completed build.
+
+Before a separately approved 26.11 migration switch, on the target Mac set `candidate_commit` to the exact built commit. From its clean checkout, export its Brewfile and use the configured Homebrew prefix:
+
+```sh
+test "$(git rev-parse HEAD)" = "$candidate_commit" &&
+test -z "$(git status --porcelain)" &&
+candidate_brewfile="$(mktemp -t dotfiles-brewfile)" &&
+nix eval --raw --no-update-lock-file .#darwinConfigurations.mac.config.homebrew.brewfile > "$candidate_brewfile" &&
+prefix="$(nix eval --raw --no-update-lock-file .#darwinConfigurations.mac.config.homebrew.prefix)" &&
+HOMEBREW_NO_AUTO_UPDATE=1 "$prefix/bin/brew" bundle cleanup --file="$candidate_brewfile" </dev/null
+```
+
+Check that the export and prefix lookup succeed before the preview. Homebrew can print a removal list and exit 1 when noninteractive confirmation is unavailable; review that list before switching. Stop on an actual error or if the preview is unavailable or cannot be reviewed. Do not add `--force`: the preview must not remove anything.
 
 ## Daily use
 
-Edit the config files in place, then apply:
+Edit the config files in place, then apply. For the later 26.11 migration on the target Mac, first build the candidate and complete the [Homebrew removal preview](#validate-without-applying):
 
 ```sh
 ./rebuild.sh
@@ -129,7 +141,7 @@ If you clone it, review these before you run `bootstrap.sh`:
   Everything else (`configuration.nix`, `home.nix`, home directory paths) is threaded from that one variable.
 - **Host label** `"mac"`, in three places: `flake.nix` (the `darwinConfigurations."mac"` name), `rebuild.sh:5` (the `#mac` at the end of the flake reference), and `bootstrap.sh`'s first-switch command (also `#mac`).
   All three have to match.
-- **CPU architecture**, `hostPlatform` in `configuration.nix` (see Prerequisites above).
+- **CPU architecture**: this configuration supports Apple Silicon; see Prerequisites above.
 
 **Git identity:** this config deliberately does not set your git name or email.
 Git will stop your first commit and tell you to set them (`git config --global user.name "Your Name"` and `git config --global user.email you@example.com`).
@@ -165,7 +177,7 @@ If you don't use it, just remove it from `brews` in your copy.
 
 - `flake.nix` - the entry point.
   Wires up nixpkgs, nix-darwin, home-manager, and nix-homebrew, and declares the `mac` machine.
-  It also tracks `nixpkgs-unstable` as a second, narrowly used input: `home.nix` takes `grok-build` from it because 26.05 does not carry it.
+  It also tracks `nixpkgs-unstable` as a narrowly used input: `home.nix` retains its locked Grok package and Pi Node runtime during the 26.11 migration, rather than changing them without compatibility checks.
   That package is unfree, so the unstable instance is imported with the same nixpkgs policy as the rest of the config.
 - `configuration.nix` - system-level config: macOS defaults, Homebrew.
 - `home.nix` - user-level config: shell, packages, prompt, and the symlinks described below.
@@ -193,9 +205,8 @@ building through `buildNpmPackage` preserves them instead of copying OpenCode's
 
 A `pi` launcher (`home/pi-launcher.sh`) execs that pinned store-path bundle
 directly under the corrected Node 24 supplied by the locked `nixpkgs-unstable`
-input (currently Node 24.20.0). The primary input's Node 24.16.0 combines the
-worker-thread regression with its Darwin libc++/dynamic-libuv build, producing
-unmanaged-file-descriptor warnings during synchronous worker I/O. The launcher
+input (currently Node 24.20.0). The primary 26.11 input also has a corrected
+Node 24; moving Pi to it requires separate worker I/O compatibility checks. The launcher
 deliberately has no fallback that searches `PATH` for a floating `pi` install:
 the pin is the only source. Home Manager prepends its per-user profile in
 session variables and reasserts that ordering in zsh after macOS's `/etc/zshrc`
