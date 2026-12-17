@@ -34,7 +34,7 @@ Running the switch builds:
 
 ## Prerequisites
 
-- Apple Silicon Mac. This configuration targets `aarch64-darwin`.
+- Apple Silicon Mac running macOS Sonoma 14 or later. This configuration targets `aarch64-darwin`.
 - Intel Macs are not supported by nix-darwin after 26.05; changing the platform alone is not sufficient. The pinned OpenCode binary also targets Apple Silicon.
 
 ## Fresh-machine setup
