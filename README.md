@@ -164,6 +164,11 @@ That means every time you switch, Homebrew removes any package or cask on your m
 If you already have Homebrew stuff installed that isn't in that list, the first switch will uninstall it.
 Handy, the voice-to-text app, is declared as the official Homebrew `handy` cask so future activations preserve and reproduce it. Read through `brews` and `casks` before you run `bootstrap.sh` or `rebuild.sh` for the first time, and add anything you want to keep.
 
+Stable Infinitary is declared as `infinitary-labs/tap/infinitary`. Homebrew cleanup matches the app by its short name and infers the tap from the full name, so no separate tap entry is needed.
+The generated Brewfile requests `trusted: true` for that cask only, not the whole tap. Homebrew can grant trust before fetching, even without reinstalling. This lets future revisions of the cask run code as you.
+
+Forced cleanup replaces saved trust grants with the Brewfile’s set and can drop other permissions. `zap` can delete saved work along with undeclared apps. Before switching, verify the installed source and trust changes, then complete the [Homebrew removal preview](#validate-without-applying) on the same built revision. Stop if `infinitary` or `infinitary-labs/tap` appears for removal, or if any removal or skipped check remains unreviewed.
+
 **About `herdr`:** it's in the `brews` list.
 It's a real public Homebrew formula (`brew info herdr` finds it in homebrew-core, no tap needed), so it will install fine.
 If you don't use it, just remove it from `brews` in your copy.
