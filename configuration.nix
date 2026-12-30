@@ -61,6 +61,7 @@
       "handy"
       "baby-menu"
       "automic-vault/isotopes/automic-vault"
+      "infinitary-labs/tap/infinitary"
     ];
   };
 
