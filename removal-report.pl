@@ -27,11 +27,20 @@ while (1) {
         ($section, $expected, $rows) = ($set, $count, 0);
         my $key = "$baseline $revision $scope";
         $context //= $key;
-        if ($sets{$set}++ || $context ne $key) {
-            gap("$set duplicate or baseline/revision/scope mismatch; excluded");
+        # Repeated evidence can contradict a keep or reveal a loss. Only
+        # mismatched contexts must be excluded from identity reconciliation.
+        gap("duplicate $set set") if $sets{$set}++;
+        if ($context ne $key) {
+            gap("$set baseline/revision/scope mismatch; excluded");
             $section = 'excluded';
         }
         gap("$set $coverage/$finish") unless $coverage eq 'full' && $finish eq 'normal';
+        next;
+    }
+    # A damaged header still ends the previous context, even without an end row.
+    if ($line =~ /\A\s*(installed|target|preview)\b/) {
+        gap("malformed $1 header at line $.");
+        undef $section;
         next;
     }
     if (!defined $section) {
