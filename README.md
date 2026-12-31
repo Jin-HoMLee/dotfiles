@@ -92,6 +92,69 @@ HOMEBREW_NO_AUTO_UPDATE=1 "$prefix/bin/brew" bundle cleanup --file="$candidate_b
 
 Check that the export and prefix lookup succeed before the preview. Homebrew can print a removal list and exit 1 when noninteractive confirmation is unavailable; review that list before switching. Stop on an actual error or if the preview is unavailable or cannot be reviewed. Do not add `--force`: the preview must not remove anything.
 
+### Optional offline removal report
+
+`perl removal-report.pl` reads one plain-text packet from stdin and writes only
+stdout. It does not collect evidence, read a Brewfile, parse command output or
+run the preview above. Nothing calls it during setup or activation. It can check
+supplied records, not verify their accuracy against a machine. **No result
+clears activation.**
+
+Invented example (intentionally exits 1):
+
+```sh
+perl removal-report.pl <<'INPUT'
+installed b1 t2 ledger tools full normal 2
+brew:formula:grove:Fernloom 1 direct weave
+brew:formula:grove:Inkvale 2 direct tint
+end
+target b1 t2 manifest tools full normal 2
+brew:formula:grove:Fernloom 1
+brew:formula:grove:Inkvale 2
+end
+preview b1 t2 filtered tools full normal 1
+brew:formula:grove:Fernloom keep verified
+end
+INPUT
+```
+
+Only **1 of 2** installed tools is accounted for. Inkvale is unknown, even
+though selected and the preview finished normally. An unrelated keep cannot
+cover it. With an independent `brew:formula:grove:Inkvale keep verified` row
+before the last `end` and preview count `2`, the result is 2 of 2 and zero
+proposed removals. Run `bash tests/removal-report.test.sh` for invented cases.
+
+Packet format (one space between fields, no blank lines):
+
+- Each independent set starts with `SET BASELINE REVISION EVIDENCE-SOURCE SCOPE
+  full|partial normal|stopped ROWS` and ends with `end`. Use the same baseline,
+  target revision and scope throughout. ROWS counts input rows including repeats.
+  Supply the installed inventory first, then the selected target, then filtered
+  observations. Never fill gaps in one set by copying another.
+- `installed`: `ID VERSION direct|dependency|unknown FUNCTION` (lost command or
+  purpose). `target`: `ID VERSION` for each selection, not available releases.
+  Use `?` for unknown version or function. Each identity occurs once per list.
+- `ID` is `brew:formula:SOURCE:NAME`, `brew:app:SOURCE:NAME`,
+  `brew:source:SOURCE:NAME` or `nix:package:SOURCE:NAME`. Match canonical names
+  exactly; normalize aliases only with independent proof. Ordinary tokens begin
+  with an ASCII letter or digit and otherwise allow those plus `_.+@/-`.
+- `preview`: `ID ACTION REASON` or `error REASON` for a run-wide error.
+  Give explicit `keep`, `add`, `remove`, `upgrade` or `downgrade` observations.
+  Use `risk` for a possible loss, `data` for saved-work warnings, `available`
+  for availability alone, `cache` and `old-version` for housekeeping, and
+  `skip` or `error` with the cause for unresolved checks. Notes alone never
+  establish an outcome. A version change requires an explicit action and
+  ordered installed and selected versions (same number of dot-separated
+  integers, up to nine digits each, no leading zeros). Homebrew upgrades
+  conflict with activation's `--no-upgrade`; Nix changes are separate.
+
+An unlisted installed item is at risk, not proof of removal. A target-only
+item needs an explicit addition. A missing set, partial coverage, abnormal
+finish, error, unmatched observation or unresolved identity leaves findings
+visible but withholds final totals and exits nonzero. Exit 0 means only that
+the supplied evidence reconciles. Review each proposed loss, including app
+data and sources, separately.
+
 ## Daily use
 
 Edit the config files in place, then apply. For the later 26.11 migration on the target Mac, first build the candidate and complete the [Homebrew removal preview](#validate-without-applying):
